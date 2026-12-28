@@ -95,10 +95,39 @@ func (g *NativeGame) Stop(ctx context.Context, s State) error {
 	}
 	return g.waitCapture(ctx)
 }
+
+// ErrSteamTransient identifies a Steam update that can be retried unattended.
+var ErrSteamTransient = errors.New("temporary SteamCMD failure")
+
+var steamNetworkFailure = regexp.MustCompile(`\b(?:error!?|failed)\s*\((?:no connection|timeout|timed out|service unavailable|connection failed|remote disconnect|connect failed|network unreachable)\)`)
+
+func transientSteamFailure(ctx context.Context, err error, output string) bool {
+	// An exit code alone cannot distinguish a lost connection from bad
+	// credentials. Never retry a failed log write or an operator cancellation.
+	var exit *exec.ExitError
+	if hasCaptureFailure(err) || ctx.Err() == context.Canceled || !errors.As(err, &exit) {
+		return false
+	}
+	output = strings.ToLower(output)
+	for _, marker := range []string{"password", "steam guard", "steamguard", "two-factor", "waiting for confirmation", "access denied", "disk", "no space left", "permission denied"} {
+		if strings.Contains(output, marker) {
+			return false
+		}
+	}
+	return ctx.Err() == context.DeadlineExceeded || steamNetworkFailure.MatchString(output)
+}
+
 func (g *NativeGame) run(ctx context.Context, exe string, args ...string) error {
 	cmd := exec.CommandContext(ctx, exe, args...)
 	cmd.Dir = filepath.Dir(exe)
+	// Inspect only this invocation's bounded output. Keep raw Steam messages
+	// in the protected log, out of operation results and status responses.
+	var stdout, stderr commandTail
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := runLoggedCommand(ctx, g.Config, "updates", cmd); err != nil {
+		if transientSteamFailure(ctx, err, stdout.String()+"\n"+stderr.String()) {
+			err = fmt.Errorf("%w: %w", ErrSteamTransient, err)
+		}
 		return fmt.Errorf("%s failed; see protected host update log: %w", filepath.Base(exe), err)
 	}
 	return nil

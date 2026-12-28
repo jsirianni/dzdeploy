@@ -225,6 +225,10 @@ func TestStartupPersistsDZSAReportAndOutageLeavesGameRunning(t *testing.T) {
 			t.Fatal(result)
 		}
 		game.healthErr = fmt.Errorf("%w: HTTP 503", ErrDZSAUnconfirmed)
+		e := Enrollment{Version: Protocol, Target: s.Config.Target, ID: NewID(), Phase: "service-ready"}
+		if err := WriteJSON(enrollmentPath(s.Config), e); err != nil {
+			t.Fatal(err)
+		}
 		newBundle := testBundle(t, map[string]string{"serverDZ.cfg": "new desired config"})
 		result := a.Process(context.Background(), submitTest(t, s, newBundle, true))
 		if result.Status != "failed" || !game.alive || game.launches != 1 || s.State.Installed.ID != newBundle.Manifest.ID || s.State.DZSA != nil || !strings.Contains(result.Recovery, "game left running") {
@@ -233,10 +237,55 @@ func TestStartupPersistsDZSAReportAndOutageLeavesGameRunning(t *testing.T) {
 		if len(game.events) < 4 || strings.Join(game.events[:3], ",") != "stop,update,launch" {
 			t.Fatalf("unexpected recovery events: %v", game.events)
 		}
+		if s.State.Paused || s.State.Retry == nil || s.State.Retry.Kind != retryDZSA || s.State.RunningCommit != newBundle.Manifest.Commit || s.State.RestartRequired {
+			t.Fatalf("public outage disabled supervision: %+v", s.State)
+		}
+		first := s.State.Retry.NextAt
+		before := len(game.events)
+		superviseAt(t, &a, first.Add(-time.Second))
+		if len(game.events) != before {
+			t.Fatal("public check ignored its deadline")
+		}
+		superviseAt(t, &a, first)
+		if s.State.Retry == nil || s.State.Retry.Attempts != 2 || !s.State.Retry.NextAt.After(first) {
+			t.Fatalf("expected continued verification: %+v", s.State.Retry)
+		}
+		game.healthErr = nil
+		game.healthReport = &DZSAReport{Address: testDZSAAddress}
+		superviseAt(t, &a, s.State.Retry.NextAt)
+		if s.State.Retry != nil || s.State.DZSA != game.healthReport || s.State.Error != "" || s.State.Phase != "complete" {
+			t.Fatalf("public verification did not recover: %+v", s.State)
+		}
+		var saved Result
+		if err := ReadJSON(a.resultPath(result.ID), &saved); err != nil || saved.Status != "failed" {
+			t.Fatalf("original result was replaced: %+v, %v", saved, err)
+		}
+		if needed, err := provisioningNeeded(s.Config); err != nil || needed {
+			t.Fatal("verification did not finish enrollment", err)
+		}
+		var receipt Manifest
+		if err := ReadJSON(filepath.Join(s.Config.StateDir, "releases", newBundle.Manifest.ID+".success.json"), &receipt); err != nil || receipt.ID != newBundle.Manifest.ID {
+			t.Fatal("missing verified release receipt", err)
+		}
 		for _, event := range game.events[3:] {
 			if event != "health" {
 				t.Fatalf("external failure triggered recovery: %v", game.events)
 			}
+		}
+	})
+	t.Run("automatic shutdown while discovery unavailable", func(t *testing.T) {
+		a, game, now := supervisionFixture(t)
+		game.healthErr = fmt.Errorf("%w: HTTP 530", ErrDZSAUnconfirmed)
+		superviseAt(t, a, now)
+		s := &a.Store.State
+		if s.Paused || s.Retry == nil || s.Retry.Kind != retryDZSA || !game.alive {
+			t.Fatalf("automatic startup lost supervision: %+v", s)
+		}
+		game.alive = false
+		game.healthErr = nil
+		superviseAt(t, a, s.ReadyAt.Add(3*time.Hour))
+		if game.launches != 2 || !game.alive || s.Paused || s.Retry != nil {
+			t.Fatalf("failed scheduled relaunch: %+v", s)
 		}
 	})
 	t.Run("game exits during public check", func(t *testing.T) {

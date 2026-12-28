@@ -62,6 +62,9 @@ func (a *Agent) pauseAndStop(ctx context.Context, r *Result, hard bool) error {
 		_ = a.Store.Save()
 		return err
 	}
+	a.Store.State.Retry = nil
+	a.Store.State.ShortRuns = 0
+	a.Store.State.ReadyAt = time.Time{}
 	return nil
 }
 

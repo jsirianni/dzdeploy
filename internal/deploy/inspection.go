@@ -96,7 +96,10 @@ func Assess(state State, s *hostinspect.Snapshot, heartbeat time.Time, t Target,
 	if s.Service.StartMode != "Auto" {
 		failures = append(failures, "managed service is not automatic-start")
 	}
-	if state.Error != "" {
+	if state.Retry != nil && !state.Paused {
+		warnings = append(warnings, fmt.Sprintf("%s retry #%d at %s: %s", state.Retry.Kind, state.Retry.Attempts, state.Retry.NextAt.UTC().Format(time.RFC3339), state.Retry.Error))
+	}
+	if state.Error != "" && (state.Retry == nil || state.Retry.Kind != retryDZSA || state.Error != state.Retry.Error) {
 		failures = append(failures, "agent: "+state.Error)
 	}
 	if state.Paused {

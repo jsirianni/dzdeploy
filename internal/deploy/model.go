@@ -164,6 +164,9 @@ type State struct {
 	Error           string      `json:"error,omitempty"`
 	Updated         time.Time   `json:"updated"`
 	Paused          bool        `json:"paused"`
+	Retry           *RetryState `json:"retry,omitempty"`
+	ReadyAt         time.Time   `json:"readyAt,omitzero"`
+	ShortRuns       int         `json:"shortRuns,omitempty"`
 	RestartRequired bool        `json:"restartRequired"`
 	DZSA            *DZSAReport `json:"dzsa,omitempty"`
 }

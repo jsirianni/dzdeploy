@@ -83,6 +83,11 @@ func emit(v any, asJSON bool) error {
 			installed = r.Installed.Commit
 		}
 		fmt.Printf("%s: %s, paused=%t, PID=%d\nInstalled: %s\nLast managed startup: %s\nRestart required: %t\n", r.Target, r.Phase, r.Paused, r.PID, installed, r.RunningCommit, r.RestartRequired)
+		if r.Retry != nil && !r.Paused {
+			if _, err := fmt.Printf("Retry %s #%d at %s: %s\n", r.Retry.Kind, r.Retry.Attempts, r.Retry.NextAt.UTC().Format(time.RFC3339), r.Retry.Error); err != nil {
+				return err
+			}
+		}
 		if r.Error != "" {
 			fmt.Println("Attention:", r.Error)
 		}

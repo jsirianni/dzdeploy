@@ -58,6 +58,7 @@ func (a *Agent) stop(ctx context.Context) error {
 	a.Store.State.ProcessToken = ""
 	a.Store.State.RunningCommit = ""
 	a.Store.State.DZSA = nil
+	a.Store.State.ReadyAt = time.Time{}
 	return a.Store.Save()
 }
 func (a *Agent) start(ctx context.Context, b *Bundle, r *Result, update bool) error {
@@ -113,21 +114,35 @@ func (a *Agent) start(ctx context.Context, b *Bundle, r *Result, update bool) er
 	var verification *DZSAReport
 	for {
 		if !a.Game.Alive(a.Store.State) {
-			return errors.New("game exited before becoming healthy")
+			return errEarlyExit
 		}
-		if verification, last = a.Game.Healthy(healthCtx, b.Manifest.Launcher); last == nil {
+		if cause := healthCtx.Err(); cause != nil {
+			if last == nil {
+				return cause
+			}
+			return fmt.Errorf("startup health timed out: %w: %w", last, cause)
+		}
+		verification, err = a.Game.Healthy(healthCtx, b.Manifest.Launcher)
+		if err == nil {
+			if !a.Game.Alive(a.Store.State) {
+				return errEarlyExit
+			}
 			break
+		}
+		// A probe racing the deadline may only see an expired context.
+		// Preserve the previous local success and public failure in that case.
+		if err != healthCtx.Err() || last == nil {
+			last = err
 		}
 		select {
 		case <-healthCtx.Done():
-			return fmt.Errorf("startup health timed out: %w: %w", last, healthCtx.Err())
 		case <-ticker.C:
 		}
 	}
-	a.Store.State.RunningCommit = b.Manifest.Commit
-	a.Store.State.RestartRequired = false
-	a.Store.State.Paused = false
-	a.Store.State.Error = ""
+	if err = ctx.Err(); err != nil {
+		return err
+	}
+	a.localReady(b.Manifest.Commit)
 	a.Store.State.DZSA = verification
 	r.DZSA = verification
 	a.event("ready", r.Cause, r)
@@ -290,36 +305,23 @@ func (a *Agent) Process(ctx context.Context, req Request) (r Result) {
 		}
 		err = a.start(ctx, b, &r, true)
 		if err != nil {
-			original := err
-			// External discovery failure cannot justify stopping a locally healthy
-			// game or restoring an older release (which may use different ports).
-			if errors.Is(err, ErrDZSAUnconfirmed) && a.Game.Alive(a.Store.State) {
-				a.Store.State.Paused = true
-				r.Recovery = "game left running with installed configuration; DZSA verification is unconfirmed"
+			// A retry only ever starts the installed release. Never replay a
+			// deployment or rollback request in the background.
+			if a.retryStartup(ctx, &r, err, req.Action == "restart") {
 				fail(err)
 				return
 			}
-			// Never launch over a stuck/new process. Recovery gets one clean stop attempt.
-			if ctx.Err() == nil && previous != nil {
-				if stopErr := a.stopMode(ctx, req.Hard); stopErr != nil {
-					r.Recovery = "failed: " + stopErr.Error()
-				} else {
-					oldBundle, loadErr := LoadBundle(packagePath(a.Store.Config.StateDir, previous.ID), req.Target)
-					if loadErr == nil {
-						recovery := Result{Version: Protocol, ID: NewID(), Target: req.Target, Status: "running"}
-						loadErr = a.start(ctx, oldBundle, &recovery, false)
-					}
-					if loadErr == nil {
-						r.Recovery = "previous configuration recovered; DayZ/mod updates were not reverted"
-					} else {
-						r.Recovery = "failed: " + loadErr.Error()
-					}
+			// Never start partially updated game files or replay interrupted work.
+			a.Store.State.Paused = true
+			if ctx.Err() == nil && previous != nil && r.Phase != "updating" {
+				message, recoveryErr := a.recoverLaunch(ctx, req, previous)
+				r.Recovery = message
+				if recoveryErr != nil {
+					a.Store.State.Paused = true
+					r.Recovery = "failed: " + recoveryErr.Error()
 				}
 			}
-			if r.Recovery == "" || strings.HasPrefix(r.Recovery, "failed:") {
-				a.Store.State.Paused = true
-			}
-			fail(original)
+			fail(err)
 			return
 		}
 	} else {
@@ -331,15 +333,13 @@ func (a *Agent) Process(ctx context.Context, req Request) (r Result) {
 			return
 		}
 		a.Store.State.RestartRequired = true
+		if a.Store.State.Retry != nil && a.Store.State.Retry.Kind == retryDZSA {
+			// A copy-only deployment changes the expected public identity.
+			a.Store.State.Retry = nil
+		}
 		r.RestartRequired = true
 	}
-	if needsProvision {
-		if err = finishProvisioning(a.Store.Config); err != nil {
-			fail(err)
-			return
-		}
-	}
-	if err = WriteJSON(filepath.Join(a.Store.Config.StateDir, "releases", b.Manifest.ID+".success.json"), b.Manifest); err != nil {
+	if err = a.recordSuccess(); err != nil {
 		fail(err)
 		return
 	}
@@ -509,29 +509,8 @@ func RunAgent(ctx context.Context, c HostConfig, game Game) (resultErr error) {
 				return err
 			}
 		}
-		if !store.State.Paused && store.State.Installed != nil && !game.Alive(store.State) {
-			if store.State.PID != 0 {
-				a.event("exit", "unknown", nil)
-			}
-			b, err := LoadBundle(packagePath(c.StateDir, store.State.Installed.ID), c.Target)
-			r := Result{Version: Protocol, ID: NewID(), Target: c.Target, Status: "running", Cause: "automatic", Commit: store.State.Installed.Commit}
-			store.State.PID = 0
-			store.State.ProcessToken = ""
-			store.State.RunningCommit = ""
-			if err == nil {
-				err = a.start(ctx, b, &r, true)
-			}
-			if err != nil {
-				store.State.Paused = true
-				store.State.Error = err.Error()
-				r.Status = "failed"
-				r.Error = err.Error()
-				_ = a.progress(&r, "failed")
-			} else {
-				r.Status = "succeeded"
-				_ = a.progress(&r, "complete")
-				_ = store.Retain()
-			}
+		if err = a.supervise(ctx, time.Now().UTC()); err != nil {
+			return err
 		}
 		select {
 		case <-ctx.Done():
