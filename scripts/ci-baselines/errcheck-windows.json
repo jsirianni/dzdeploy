@@ -577,27 +577,6 @@
     "file": "internal/deploy/engine.go",
     "context": "func RunAgent(ctx context.Context, c HostConfig, game Game) (resultErr error) {",
     "rule": "unchecked-error",
-    "source": "_ = a.progress(&r, \"complete\")",
-    "message": "_ = a.progress(&r, \"complete\")"
-  },
-  {
-    "file": "internal/deploy/engine.go",
-    "context": "func RunAgent(ctx context.Context, c HostConfig, game Game) (resultErr error) {",
-    "rule": "unchecked-error",
-    "source": "_ = a.progress(&r, \"failed\")",
-    "message": "_ = a.progress(&r, \"failed\")"
-  },
-  {
-    "file": "internal/deploy/engine.go",
-    "context": "func RunAgent(ctx context.Context, c HostConfig, game Game) (resultErr error) {",
-    "rule": "unchecked-error",
-    "source": "_ = store.Retain()",
-    "message": "_ = store.Retain()"
-  },
-  {
-    "file": "internal/deploy/engine.go",
-    "context": "func RunAgent(ctx context.Context, c HostConfig, game Game) (resultErr error) {",
-    "rule": "unchecked-error",
     "source": "_ = store.Save()",
     "message": "_ = store.Save()"
   },

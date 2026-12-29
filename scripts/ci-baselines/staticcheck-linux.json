@@ -7,20 +7,6 @@
     "message": "const steamInstallerURL is unused"
   },
   {
-    "file": "internal/deploy/processlog.go",
-    "context": "func (b *commandTail) String() string { b.mu.Lock(); defer b.mu.Unlock(); return string(b.data) }",
-    "rule": "U1000",
-    "source": "func (b *commandTail) String() string { b.mu.Lock(); defer b.mu.Unlock(); return string(b.data) }",
-    "message": "func (*commandTail).String is unused"
-  },
-  {
-    "file": "internal/deploy/processlog.go",
-    "context": "func (b *commandTail) Write(p []byte) (int, error) {",
-    "rule": "U1000",
-    "source": "func (b *commandTail) Write(p []byte) (int, error) {",
-    "message": "func (*commandTail).Write is unused"
-  },
-  {
     "file": "internal/deploy/model.go",
     "context": "func (c *HostConfig) Validate() error {",
     "rule": "ST1005",
@@ -103,13 +89,6 @@
     "rule": "U1000",
     "source": "func steamExecutable(raw []byte) ([]byte, error) {",
     "message": "func steamExecutable is unused"
-  },
-  {
-    "file": "internal/deploy/processlog.go",
-    "context": "type commandTail struct {",
-    "rule": "U1000",
-    "source": "type commandTail struct {",
-    "message": "type commandTail is unused"
   },
   {
     "file": "internal/deploy/enrollment.go",
