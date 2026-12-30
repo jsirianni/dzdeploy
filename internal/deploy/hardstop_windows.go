@@ -176,7 +176,7 @@ var closeWindow = windows.NewCallback(func(hwnd windows.HWND, param *closeReques
 
 func requestClose(pid uint32) error {
 	req := closeRequest{pid: pid}
-	if err := windows.EnumWindows(closeWindow, unsafe.Pointer(&req)); err != nil {
+	if err := windows.EnumWindows(closeWindow, unsafe.Pointer(&req)); err != nil { // #nosec G103 -- Synchronous enumeration borrows a pointer-free request only during this call.
 		return err
 	}
 	if req.sent {

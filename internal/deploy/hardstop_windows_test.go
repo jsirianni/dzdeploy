@@ -66,7 +66,8 @@ func TestNativeHardStopExactIdentity(t *testing.T) {
 
 	// A hidden top-level window acknowledges WM_CLOSE by exiting successfully.
 	ready := filepath.Join(dir, "ready")
-	window := exec.CommandContext(ctx, exe, ready)
+	window := exec.CommandContext(ctx, exe, "window")
+	window.Dir = dir
 	if err = window.Start(); err != nil {
 		t.Fatal(err)
 	}

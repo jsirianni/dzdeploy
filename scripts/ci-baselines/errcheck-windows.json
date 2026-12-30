@@ -556,8 +556,8 @@
     "file": "internal/deploy/engine.go",
     "context": "func RunAgent(ctx context.Context, c HostConfig, game Game) (resultErr error) {",
     "rule": "unchecked-error",
-    "source": "_ = WriteJSON(filepath.Join(c.StateDir, \"heartbeat.json\"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{\"history.v1\", HardStopCapability, BackupCapability}})",
-    "message": "_ = WriteJSON(filepath.Join(c.StateDir, \"heartbeat.json\"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{\"history.v1\", HardStopCapability, BackupCapability}})"
+    "source": "_ = WriteJSON(filepath.Join(c.StateDir, \"heartbeat.json\"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{\"history.v1\", HardStopCapability, BackupCapability, ServerModsCapability}})",
+    "message": "_ = WriteJSON(filepath.Join(c.StateDir, \"heartbeat.json\"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{\"history.v1\", HardStopCapability, BackupCapability, ServerModsCapability}})"
   },
   {
     "file": "internal/deploy/engine.go",
