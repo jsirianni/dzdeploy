@@ -14,7 +14,7 @@ import (
 func testConfig(t *testing.T) HostConfig {
 	t.Helper()
 	root := t.TempDir()
-	return HostConfig{Version: Protocol, Target: "nasdara-staging", InstallDir: filepath.Join(root, "install"), StateDir: filepath.Join(root, "state"), SteamCMD: filepath.Join(root, "steam", "steamcmd.exe"), WorkshopDir: filepath.Join(root, "workshop"), SteamUser: "test", RConAddress: "127.0.0.1:2999", QueryAddress: "127.0.0.1:27018", RConPasswordFile: filepath.Join(root, "state", "secret"), StartupSeconds: 1, ShutdownSeconds: 1, UpdateSeconds: 1}
+	return HostConfig{Version: Protocol, Target: "nasdara-staging", InstallDir: filepath.Join(root, "install"), StateDir: filepath.Join(root, "state"), SteamCMD: filepath.Join(root, "steam", "steamcmd.exe"), WorkshopDir: filepath.Join(root, "workshop"), SteamUser: "test", QueryAddress: "127.0.0.1:27018", StartupSeconds: 1, ShutdownSeconds: 1, UpdateSeconds: 1}
 }
 func testStore(t *testing.T) *Store {
 	t.Helper()

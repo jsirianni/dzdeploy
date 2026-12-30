@@ -549,15 +549,6 @@
     "confidence": "HIGH"
   },
   {
-    "file": "internal/deploy/bootstrap.go",
-    "context": "func setupRCon(c HostConfig) error {",
-    "rule": "G304",
-    "source": "raw, err := os.ReadFile(p)",
-    "message": "Potential file inclusion via variable",
-    "severity": "MEDIUM",
-    "confidence": "HIGH"
-  },
-  {
     "file": "internal/deploy/prerequisites.go",
     "context": "func steamExecutable(raw []byte) ([]byte, error) {",
     "rule": "G104",

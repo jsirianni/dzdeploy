@@ -238,13 +238,6 @@
     "message": "Go modernization available"
   },
   {
-    "file": "internal/deploy/bootstrap.go",
-    "context": "func setupRCon(c HostConfig) error {",
-    "rule": "go-fix",
-    "source": "-\tfor _, line := range strings.Split(string(raw), \"\\n\") {\n+\tfor line := range strings.SplitSeq(string(raw), \"\\n\") {",
-    "message": "Go modernization available"
-  },
-  {
     "file": "internal/deploy/service_windows.go",
     "context": "func setupSSH(ctx context.Context, opt BootstrapOptions, sid string) (string, error) {",
     "rule": "go-fix",

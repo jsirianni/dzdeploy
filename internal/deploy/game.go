@@ -15,7 +15,6 @@ import (
 	"sync"
 	"time"
 
-	battleye "github.com/multiplay/go-battleye"
 	a2s "github.com/rumblefrog/go-a2s"
 )
 
@@ -43,58 +42,6 @@ func (g *NativeGame) Alive(s State) bool {
 	}
 	token, err := processToken(s.PID, filepath.Join(g.Config.InstallDir, "DayZServer_x64.exe"))
 	return err == nil && token == s.ProcessToken
-}
-func (g *NativeGame) rcon(command string) error {
-	raw, err := os.ReadFile(g.Config.RConPasswordFile)
-	if err != nil {
-		return err
-	}
-	password := strings.TrimSpace(string(raw))
-	if password == "" {
-		return errors.New("empty host RCon password")
-	}
-	c, err := battleye.NewClient(g.Config.RConAddress, password, battleye.Timeout(3*time.Second))
-	if err != nil {
-		return fmt.Errorf("RCon authentication failed: %w", err)
-	}
-	defer c.Close()
-	// Drain broadcasts: the library has a bounded message channel.
-	done := make(chan struct{})
-	defer close(done)
-	go func() {
-		for {
-			select {
-			case <-done:
-				return
-			case _, ok := <-c.Messages():
-				if !ok {
-					return
-				}
-			}
-		}
-	}()
-	_, err = c.Exec(command)
-	return err
-}
-func (g *NativeGame) Stop(ctx context.Context, s State) error {
-	if !g.Alive(s) {
-		return g.waitCapture(ctx)
-	}
-	if err := g.rcon("version"); err != nil {
-		return err
-	}
-	// A shutdown may close its socket before acknowledging. Process exit is the authority.
-	_ = g.rcon("#shutdown")
-	ticker := time.NewTicker(time.Second)
-	defer ticker.Stop()
-	for g.Alive(s) {
-		select {
-		case <-ctx.Done():
-			return fmt.Errorf("clean shutdown timed out; process was not force-killed: %w", ctx.Err())
-		case <-ticker.C:
-		}
-	}
-	return g.waitCapture(ctx)
 }
 
 // ErrSteamTransient identifies a Steam update that can be retried unattended.
@@ -215,10 +162,7 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 			}
 		}
 	}
-	if err = g.ensureMission(ctx, t); err != nil {
-		return err
-	}
-	return setupRCon(g.Config)
+	return g.ensureMission(ctx, t)
 }
 
 func installWorkshopMod(ctx context.Context, source, dest string, serverOnly bool) error {

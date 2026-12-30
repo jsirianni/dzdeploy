@@ -231,13 +231,6 @@
     "message": "Go modernization available"
   },
   {
-    "file": "internal/deploy/bootstrap.go",
-    "context": "func setupRCon(c HostConfig) error {",
-    "rule": "go-fix",
-    "source": "-\tfor _, line := range strings.Split(string(raw), \"\\n\") {\n+\tfor line := range strings.SplitSeq(string(raw), \"\\n\") {",
-    "message": "Go modernization available"
-  },
-  {
     "file": "internal/deploy/transport_test.go",
     "context": "func sshExecFixture(t *testing.T, execute func(string, io.Reader, io.Writer) error) (Endpoint, string) {",
     "rule": "go-fix",

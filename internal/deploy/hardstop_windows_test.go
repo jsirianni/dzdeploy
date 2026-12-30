@@ -13,12 +13,8 @@ import (
 
 func TestNativeHardStopExactIdentity(t *testing.T) {
 	dir := t.TempDir()
-	source := filepath.Join(dir, "main.go")
-	if err := os.WriteFile(source, []byte("package main\nimport \"time\"\nfunc main(){for{time.Sleep(time.Second)}}\n"), 0600); err != nil {
-		t.Fatal(err)
-	}
 	exe := filepath.Join(dir, "DayZServer_x64.exe")
-	cmd := exec.Command("go", "build", "-buildvcs=false", "-o", exe, source)
+	cmd := exec.Command("go", "build", "-buildvcs=false", "-o", exe, "./testdata/window-server")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("%v %s", err, out)
 	}
@@ -40,6 +36,12 @@ func TestNativeHardStopExactIdentity(t *testing.T) {
 	if _, err = processToken(child.Process.Pid, exe); err != nil {
 		t.Fatal("wrong identity was killed")
 	}
+	if err = g.Stop(ctx, State{PID: child.Process.Pid, ProcessToken: token}); err == nil {
+		t.Fatal("windowless process accepted close request")
+	}
+	if !g.Alive(State{PID: child.Process.Pid, ProcessToken: token}) {
+		t.Fatal("ordinary stop killed windowless process")
+	}
 	// A second process in the same installation must prevent any termination.
 	other := exec.Command(exe)
 	if err = other.Start(); err != nil {
@@ -60,5 +62,41 @@ func TestNativeHardStopExactIdentity(t *testing.T) {
 	}
 	if g.Alive(State{PID: child.Process.Pid, ProcessToken: token}) {
 		t.Fatal("identified process still alive")
+	}
+
+	// A hidden top-level window acknowledges WM_CLOSE by exiting successfully.
+	ready := filepath.Join(dir, "ready")
+	window := exec.CommandContext(ctx, exe, "window")
+	window.Dir = dir
+	if err = window.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if window.ProcessState == nil {
+			cancel()
+			if e := window.Wait(); e != nil {
+				t.Log(e)
+			}
+		}
+	}()
+	for {
+		if _, e := os.Stat(ready); e == nil {
+			break
+		}
+		if ctx.Err() != nil {
+			t.Fatal("hidden window never became ready")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	pid := window.Process.Pid
+	token, err = processToken(pid, exe)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = g.Stop(ctx, State{PID: pid, ProcessToken: token}); err != nil {
+		t.Fatal(err)
+	}
+	if err = window.Wait(); err != nil {
+		t.Fatal(err)
 	}
 }

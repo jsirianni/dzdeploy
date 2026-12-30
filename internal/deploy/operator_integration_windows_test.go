@@ -49,7 +49,6 @@ func TestOperatorServiceIntegration(t *testing.T) {
 	c.StateDir = filepath.Join(root, "state")
 	c.SteamCMD = filepath.Join(root, "steam", "steamcmd.exe")
 	c.WorkshopDir = filepath.Join(root, "workshop")
-	c.RConPasswordFile = filepath.Join(c.StateDir, "secret")
 	c.StartupSeconds = 30
 	udp, err := net.ListenPacket("udp", "127.0.0.1:0")
 	if err != nil {
@@ -58,12 +57,6 @@ func TestOperatorServiceIntegration(t *testing.T) {
 	address := udp.LocalAddr().String()
 	udp.Close()
 	c.QueryAddress = address
-	rconProbe, err := net.ListenPacket("udp", "127.0.0.1:0")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer rconProbe.Close()
-	c.RConAddress = rconProbe.LocalAddr().String()
 	s, err := OpenStore(c)
 	if err != nil {
 		t.Fatal(err)
@@ -198,11 +191,6 @@ func TestOperatorServiceIntegration(t *testing.T) {
 	current := state()
 	if !(&NativeGame{Config: c}).Alive(current) || current.Paused || current.RestartRequired {
 		t.Fatal("game not running after restore", current)
-	}
-	_ = rconProbe.SetReadDeadline(time.Now().Add(100 * time.Millisecond))
-	buffer := make([]byte, 1024)
-	if n, _, _ := rconProbe.ReadFrom(buffer); n > 0 {
-		t.Fatal("maintenance emitted an RCon probe")
 	}
 	if _, err = service.Control(svc.Stop); err != nil {
 		t.Fatal(err)

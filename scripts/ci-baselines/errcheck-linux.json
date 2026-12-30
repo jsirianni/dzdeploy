@@ -126,20 +126,6 @@
     "message": "_ = capture.Close()"
   },
   {
-    "file": "internal/deploy/game.go",
-    "context": "func (g *NativeGame) Stop(ctx context.Context, s State) error {",
-    "rule": "unchecked-error",
-    "source": "_ = g.rcon(\"#shutdown\")",
-    "message": "_ = g.rcon(\"#shutdown\")"
-  },
-  {
-    "file": "internal/deploy/game.go",
-    "context": "func (g *NativeGame) rcon(command string) error {",
-    "rule": "unchecked-error",
-    "source": "defer c.Close()",
-    "message": "defer c.Close()"
-  },
-  {
     "file": "internal/deploy/enrollment.go",
     "context": "func (r *Remote) Authenticate(ctx context.Context, prompt func(AuthFrame) (string, error), progress io.Writer) error {",
     "rule": "unchecked-error",
@@ -507,8 +493,8 @@
     "file": "internal/deploy/engine.go",
     "context": "func RunAgent(ctx context.Context, c HostConfig, game Game) (resultErr error) {",
     "rule": "unchecked-error",
-    "source": "_ = WriteJSON(filepath.Join(c.StateDir, \"heartbeat.json\"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{\"history.v1\", HardStopCapability, BackupCapability}})",
-    "message": "_ = WriteJSON(filepath.Join(c.StateDir, \"heartbeat.json\"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{\"history.v1\", HardStopCapability, BackupCapability}})"
+    "source": "_ = WriteJSON(filepath.Join(c.StateDir, \"heartbeat.json\"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{\"history.v1\", HardStopCapability, BackupCapability, ServerModsCapability}})",
+    "message": "_ = WriteJSON(filepath.Join(c.StateDir, \"heartbeat.json\"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{\"history.v1\", HardStopCapability, BackupCapability, ServerModsCapability}})"
   },
   {
     "file": "internal/deploy/engine.go",

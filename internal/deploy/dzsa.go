@@ -260,7 +260,6 @@ func (g *NativeGame) checkDZSA(ctx context.Context, target Target, hostname stri
 	return report, err
 }
 
-// Keep file reads here separate from RCon, which remains a shutdown channel.
 func (g *NativeGame) expectedHostname() (string, error) {
 	raw, err := os.ReadFile(filepath.Join(g.Config.InstallDir, "serverDZ.cfg"))
 	if err != nil {
