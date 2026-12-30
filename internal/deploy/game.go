@@ -177,11 +177,12 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 		if err != nil {
 			return err
 		}
-		if err = syncModContext(ctx, source, dest); err != nil {
+		serverOnly := !slices.Contains(t.Mods, m)
+		if err = installWorkshopMod(ctx, source, dest, serverOnly); err != nil {
 			return fmt.Errorf("sync %s: %w", m.Folder, err)
 		}
 		// Server-only keys must not extend the trust set for joining clients.
-		if !slices.Contains(t.Mods, m) {
+		if serverOnly {
 			continue
 		}
 		for _, dir := range []string{dest, filepath.Join(dest, "keys")} {
@@ -218,6 +219,55 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 		return err
 	}
 	return setupRCon(g.Config)
+}
+
+func installWorkshopMod(ctx context.Context, source, dest string, serverOnly bool) error {
+	if serverOnly {
+		if err := checkServerAddon(source); err != nil {
+			return err
+		}
+	}
+	return syncModContext(ctx, source, dest)
+}
+
+// A Workshop download can succeed without supplying any mountable addon.
+func checkServerAddon(root string) error {
+	if err := noLink(root); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !strings.EqualFold(entry.Name(), "addons") {
+			continue
+		}
+		dir, err := SafeJoin(root, entry.Name())
+		if err != nil {
+			return err
+		}
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		for _, file := range files {
+			if !strings.EqualFold(filepath.Ext(file.Name()), ".pbo") {
+				continue
+			}
+			if _, err = SafeJoin(dir, file.Name()); err != nil {
+				return err
+			}
+			info, err := file.Info()
+			if err != nil {
+				return err
+			}
+			if info.Mode().IsRegular() && info.Size() > 0 {
+				return nil
+			}
+		}
+	}
+	return errors.New("server-only mod needs a nonempty addons/*.pbo")
 }
 
 // syncMod mirrors only a validated @mod destination, never mission or profiles data.
@@ -352,6 +402,15 @@ func (g *NativeGame) Launch(t Target) (int, string, error) {
 	}
 	if _, err = os.Stat(filepath.Join(mission, "db", "types.xml")); err != nil {
 		return 0, "", fmt.Errorf("complete stock mission must be installed before launch: %w", err)
+	}
+	for _, mod := range t.ServerMods {
+		dir, err := SafeJoin(g.Config.InstallDir, mod.Folder)
+		if err != nil {
+			return 0, "", err
+		}
+		if err = checkServerAddon(dir); err != nil {
+			return 0, "", fmt.Errorf("launch %s: %w", mod.Folder, err)
+		}
 	}
 	args := g.launchArgs(t)
 	g.captureMu.Lock()

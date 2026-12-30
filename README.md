@@ -79,3 +79,5 @@ The root Makefile also provides `build`, `check`, `test`, and `tidy` targets. Ke
 Add an optional `serverMods` array alongside a target's `mods` in `internal/deploy/targets.json`. Both use objects with `id` and `folder`. Upgrade the client and enrolled Windows agent before deploying. The client checks for `serverMods.v1` on enrolled agents. Older clients may ignore the new field.
 
 SteamCMD installs both lists. Only `mods` supplies client keys, the `-mod` list and expected DZSA IDs. The agent appends one `-serverMod` argument for the server-only list. Keep credentials outside Git. Back up the private `profiles/DSGAdmin` directory separately on the host. Snapshot creation and restoration exclude it, and verification rejects older archives containing it.
+
+Before moving a client mod to `serverMods`, review the server's `keys` directory. Previously copied `.bikey` files continue to authorize clients. Remove an obsolete key only after confirming that no remaining client mod or operator policy needs it. The agent leaves shared and manually installed keys intact. Server-only items require a nonempty PBO in their addons directory before synchronization and launch.
