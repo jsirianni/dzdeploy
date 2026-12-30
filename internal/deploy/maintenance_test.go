@@ -61,7 +61,7 @@ func TestHardRestartModesAndRepeatedDelivery(t *testing.T) {
 			}
 			for _, event := range g.events {
 				if event == "stop" {
-					t.Fatal("hard request used graceful/RCon stop")
+					t.Fatal("hard request used graceful stop")
 				}
 			}
 			if again := a.Process(context.Background(), req); again.Status != "succeeded" || g.hardStops != before+1 {

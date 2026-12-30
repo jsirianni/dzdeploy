@@ -66,7 +66,7 @@ func RunEnrollment(ctx context.Context, requestFile string, output io.Writer) (r
 	if Digest(binary) != req.BinarySHA256 {
 		return errors.New("uploaded agent SHA-256 mismatch")
 	}
-	for _, p := range []string{c.StateDir, c.InstallDir, c.SteamCMD, c.WorkshopDir, c.RConPasswordFile} {
+	for _, p := range []string{c.StateDir, c.InstallDir, c.SteamCMD, c.WorkshopDir} {
 		if _, err := WindowsPath(p); err != nil {
 			return err
 		}

@@ -113,7 +113,7 @@
   },
   {
     "file": "internal/deploy/hardstop_windows.go",
-    "context": "func (g *NativeGame) HardStop(ctx context.Context, state State) error {",
+    "context": "func (g *NativeGame) stopProcess(ctx context.Context, state State, hard bool) error {",
     "rule": "unchecked-error",
     "source": "defer windows.CloseHandle(h)",
     "message": "defer windows.CloseHandle(h)"
@@ -131,20 +131,6 @@
     "rule": "unchecked-error",
     "source": "_ = capture.Close()",
     "message": "_ = capture.Close()"
-  },
-  {
-    "file": "internal/deploy/game.go",
-    "context": "func (g *NativeGame) Stop(ctx context.Context, s State) error {",
-    "rule": "unchecked-error",
-    "source": "_ = g.rcon(\"#shutdown\")",
-    "message": "_ = g.rcon(\"#shutdown\")"
-  },
-  {
-    "file": "internal/deploy/game.go",
-    "context": "func (g *NativeGame) rcon(command string) error {",
-    "rule": "unchecked-error",
-    "source": "defer c.Close()",
-    "message": "defer c.Close()"
   },
   {
     "file": "internal/deploy/service_windows.go",
@@ -1179,13 +1165,6 @@
     "file": "internal/deploy/operator_integration_windows_test.go",
     "context": "func TestOperatorServiceIntegration(t *testing.T) {",
     "rule": "unchecked-error",
-    "source": "_ = rconProbe.SetReadDeadline(time.Now().Add(100 * time.Millisecond))",
-    "message": "_ = rconProbe.SetReadDeadline(time.Now().Add(100 * time.Millisecond))"
-  },
-  {
-    "file": "internal/deploy/operator_integration_windows_test.go",
-    "context": "func TestOperatorServiceIntegration(t *testing.T) {",
-    "rule": "unchecked-error",
     "source": "_ = service.Delete()",
     "message": "_ = service.Delete()"
   },
@@ -1209,20 +1188,6 @@
     "rule": "unchecked-error",
     "source": "defer manager.Disconnect()",
     "message": "defer manager.Disconnect()"
-  },
-  {
-    "file": "internal/deploy/operator_integration_windows_test.go",
-    "context": "func TestOperatorServiceIntegration(t *testing.T) {",
-    "rule": "unchecked-error",
-    "source": "defer rconProbe.Close()",
-    "message": "defer rconProbe.Close()"
-  },
-  {
-    "file": "internal/deploy/operator_integration_windows_test.go",
-    "context": "func TestOperatorServiceIntegration(t *testing.T) {",
-    "rule": "unchecked-error",
-    "source": "if n, _, _ := rconProbe.ReadFrom(buffer); n > 0 {",
-    "message": "if n, _, _ := rconProbe.ReadFrom(buffer); n > 0 {"
   },
   {
     "file": "internal/deploy/operator_integration_windows_test.go",

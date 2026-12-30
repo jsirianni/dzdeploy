@@ -40,6 +40,12 @@ func TestNativeHardStopExactIdentity(t *testing.T) {
 	if _, err = processToken(child.Process.Pid, exe); err != nil {
 		t.Fatal("wrong identity was killed")
 	}
+	if err = g.Stop(ctx, State{PID: child.Process.Pid, ProcessToken: token}); err == nil {
+		t.Fatal("windowless process accepted close request")
+	}
+	if !g.Alive(State{PID: child.Process.Pid, ProcessToken: token}) {
+		t.Fatal("ordinary stop killed windowless process")
+	}
 	// A second process in the same installation must prevent any termination.
 	other := exec.Command(exe)
 	if err = other.Start(); err != nil {

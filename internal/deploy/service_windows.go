@@ -275,7 +275,7 @@ func Bootstrap(ctx context.Context, opt BootstrapOptions) (result map[string]str
 			_ = service.Delete()
 		}
 	}()
-	// State includes the binary, RCon secret and backups. Restrict inherited access.
+	// State includes the binary and backups. Restrict inherited access.
 	if err = protectServiceTree(ctx, c, c.StateDir, sid.String()); err != nil {
 		return nil, err
 	}
@@ -289,20 +289,11 @@ func Bootstrap(ctx context.Context, opt BootstrapOptions) (result map[string]str
 			return nil, err
 		}
 	}
-	if err = setupRCon(c); err != nil {
+	if err = os.MkdirAll(filepath.Join(c.InstallDir, "battleye"), 0700); err != nil {
 		return nil, err
 	}
 	if err = protectServiceTree(ctx, c, filepath.Join(c.InstallDir, "battleye"), sid.String()); err != nil {
 		return nil, err
-	}
-	for _, suffix := range []string{"", ".dzdeploy-backup"} {
-		p := filepath.Join(c.InstallDir, "battleye", "BEServer_x64.cfg") + suffix
-		if _, err = os.Stat(p); os.IsNotExist(err) {
-			continue
-		}
-		if err = adminCommand(ctx, c, "icacls.exe", p, "/inheritance:r", "/grant:r", "*"+sid.String()+":F", "*S-1-5-18:F", "*S-1-5-32-544:F", "/Q"); err != nil {
-			return nil, err
-		}
 	}
 	if existing == nil {
 		config.BinaryPathName = `"` + dest + `" agent --host-config "` + filepath.Join(c.StateDir, "host.json") + `"`

@@ -160,7 +160,7 @@ func validateEnrollment(e Endpoint, target string) error {
 	if err := e.Host.Validate(); err != nil {
 		return err
 	}
-	for _, p := range []string{e.Host.StateDir, e.Host.InstallDir, e.Host.SteamCMD, e.Host.WorkshopDir, e.Host.RConPasswordFile} {
+	for _, p := range []string{e.Host.StateDir, e.Host.InstallDir, e.Host.SteamCMD, e.Host.WorkshopDir} {
 		if _, err := WindowsPath(p); err != nil {
 			return err
 		}

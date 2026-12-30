@@ -47,7 +47,6 @@ func TestVirtualServiceBootstrapOnDisposableRunner(t *testing.T) {
 	c.StateDir = filepath.Join(root, "state")
 	c.SteamCMD = filepath.Join(root, "steam", "steamcmd.exe")
 	c.WorkshopDir = filepath.Join(root, "workshop")
-	c.RConPasswordFile = filepath.Join(c.StateDir, "secret")
 	m, err := mgr.Connect()
 	if err != nil {
 		t.Fatal(err)
@@ -99,7 +98,7 @@ func TestVirtualServiceBootstrapOnDisposableRunner(t *testing.T) {
 		t.Fatal(err)
 	}
 	if out, err := exec.Command(helper, config).CombinedOutput(); err == nil {
-		t.Fatal("bootstrap unexpectedly succeeded with obstructed RCon directory", string(out))
+		t.Fatal("bootstrap unexpectedly succeeded with obstructed BattlEye directory", string(out))
 	} else if strings.Contains(string(out), "No mapping") {
 		t.Fatal("virtual account still could not be resolved", string(out))
 	} else {
@@ -286,7 +285,6 @@ func TestFirstEnrollmentUploadsAndExecutesVerifiedRequest(t *testing.T) {
 	}
 	c := testConfig(t)
 	c.StateDir = root
-	c.RConPasswordFile = filepath.Join(root, "secrets", "rcon.txt")
 	endpoint.Host = &c
 	r, err := Connect(context.Background(), endpoint)
 	if err != nil {

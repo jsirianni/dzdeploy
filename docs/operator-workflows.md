@@ -1,7 +1,7 @@
 # dzdeploy operator workflows
 
 Run these commands from Windows or Linux using the existing ignored `deploy.yaml`.
-Read-only operations work from any branch and do not change the host or use RCon.
+Read-only operations work from any branch and do not change the host.
 Existing enrollment establishes SSH trust; changed host keys remain errors.
 
 ## Health and history
@@ -123,7 +123,7 @@ dzdeploy deploy nasdara --restart --hard
 dzdeploy rollback nasdara --deployment RETAINED_ID --restart --hard
 ```
 
-`--hard` explicitly authorizes stopping the identified managed game without RCon.
+`--hard` explicitly authorizes terminating the identified managed game.
 The agent pauses supervision, verifies its executable/PID/creation token using the
 same Windows handle used for termination, rejects other processes in that
 installation, and waits at most 30 seconds. It then runs normal updates, reapplies
@@ -162,7 +162,7 @@ backups. The latest ten verified normal backups are retained by creation time.
 Automatic cleanup never removes restore safety backups beneath `snapshots/safety/`.
 
 A running game requires `--stop`, which explicitly authorizes a guarded hard stop
-without RCon or an extra save request. The snapshot copies persisted on-disk data
+without an extra save request. The snapshot copies persisted on-disk data
 after termination; unsaved in-memory changes are not captured. A running game is
 resumed without Steam updates; a stopped game stays stopped. Pending activation
 or an unknown prior startup revision must be resolved before running maintenance.

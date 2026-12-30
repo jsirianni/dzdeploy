@@ -171,7 +171,7 @@ func TestNativeStartupDoesNotRequireRCon(t *testing.T) {
 		t.Fatal(err)
 	}
 	target, _ := dzsaFixture(t)
-	game := NativeGame{Config: HostConfig{InstallDir: root, QueryAddress: conn.LocalAddr().String(), RConPasswordFile: filepath.Join(root, "absent-rcon-secret")}}
+	game := NativeGame{Config: HostConfig{InstallDir: root, QueryAddress: conn.LocalAddr().String()}}
 	if report, err := game.Healthy(context.Background(), target); report != nil || err != nil {
 		t.Fatalf("query-ready game incorrectly depends on RCon: %+v %v", report, err)
 	}

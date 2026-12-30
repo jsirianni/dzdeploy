@@ -196,21 +196,22 @@ type ClientConfig struct {
 	Targets map[string]Endpoint `json:"targets" yaml:"targets"`
 }
 type HostConfig struct {
-	Logging            LoggingConfig `json:"logging" yaml:"logging,omitempty"`
-	Version            int           `json:"version" yaml:"version,omitempty"`
-	Target             string        `json:"target" yaml:"target,omitempty"`
-	InstallDir         string        `json:"installDir" yaml:"install_dir"`
-	StateDir           string        `json:"stateDir" yaml:"state_dir"`
-	SteamCMD           string        `json:"steamcmd" yaml:"steamcmd"`
-	WorkshopDir        string        `json:"workshopDir" yaml:"workshop_dir"`
-	SteamUser          string        `json:"steamUser" yaml:"steam_user"`
-	RConAddress        string        `json:"rconAddress" yaml:"rcon_address"`
-	RConPasswordFile   string        `json:"rconPasswordFile" yaml:"rcon_password_file"`
-	QueryAddress       string        `json:"queryAddress" yaml:"query_address"`
-	PublicQueryAddress string        `json:"publicQueryAddress,omitempty" yaml:"public_query_address,omitempty"`
-	ShutdownSeconds    int           `json:"shutdownSeconds" yaml:"shutdown_seconds,omitempty"`
-	UpdateSeconds      int           `json:"updateSeconds" yaml:"update_seconds,omitempty"`
-	StartupSeconds     int           `json:"startupSeconds" yaml:"startup_seconds,omitempty"`
+	Logging     LoggingConfig `json:"logging" yaml:"logging,omitempty"`
+	Version     int           `json:"version" yaml:"version,omitempty"`
+	Target      string        `json:"target" yaml:"target,omitempty"`
+	InstallDir  string        `json:"installDir" yaml:"install_dir"`
+	StateDir    string        `json:"stateDir" yaml:"state_dir"`
+	SteamCMD    string        `json:"steamcmd" yaml:"steamcmd"`
+	WorkshopDir string        `json:"workshopDir" yaml:"workshop_dir"`
+	SteamUser   string        `json:"steamUser" yaml:"steam_user"`
+	// Accept legacy keys in strict YAML without forwarding them to the agent.
+	LegacyAddress      string `json:"-" yaml:"rcon_address,omitempty"`
+	LegacyPasswordFile string `json:"-" yaml:"rcon_password_file,omitempty"`
+	QueryAddress       string `json:"queryAddress" yaml:"query_address"`
+	PublicQueryAddress string `json:"publicQueryAddress,omitempty" yaml:"public_query_address,omitempty"`
+	ShutdownSeconds    int    `json:"shutdownSeconds" yaml:"shutdown_seconds,omitempty"`
+	UpdateSeconds      int    `json:"updateSeconds" yaml:"update_seconds,omitempty"`
+	StartupSeconds     int    `json:"startupSeconds" yaml:"startup_seconds,omitempty"`
 }
 
 func (c *HostConfig) Validate() error {
@@ -225,8 +226,8 @@ func (c *HostConfig) Validate() error {
 	if _, err := TargetFor(c.Target); err != nil {
 		return err
 	}
-	paths := make([]string, 0, 5)
-	for _, p := range []string{c.InstallDir, c.StateDir, c.SteamCMD, c.WorkshopDir, c.RConPasswordFile} {
+	paths := make([]string, 0, 4)
+	for _, p := range []string{c.InstallDir, c.StateDir, c.SteamCMD, c.WorkshopDir} {
 		clean, err := normalizedHostPath(p)
 		if err != nil {
 			return err
@@ -246,18 +247,13 @@ func (c *HostConfig) Validate() error {
 	if contains(install, state) || contains(state, install) {
 		return errors.New("state directory and installation must not overlap")
 	}
-	if c.SteamUser == "" || c.RConAddress == "" || c.QueryAddress == "" {
-		return errors.New("steamUser, rconAddress and queryAddress are required")
+	if c.SteamUser == "" || c.QueryAddress == "" {
+		return errors.New("steamUser and queryAddress are required")
 	}
-	if !contains(state, paths[4]) {
-		return errors.New("RCon password file must be inside the protected state directory")
-	}
-	for _, address := range []string{c.RConAddress, c.QueryAddress} {
-		host, port, err := net.SplitHostPort(address)
-		n, numberErr := strconv.Atoi(port)
-		if err != nil || numberErr != nil || n < 1 || n > 65535 || host != "127.0.0.1" {
-			return errors.New("host RCon/query addresses must be 127.0.0.1:<valid-port>")
-		}
+	host, port, err := net.SplitHostPort(c.QueryAddress)
+	n, numberErr := strconv.Atoi(port)
+	if err != nil || numberErr != nil || n < 1 || n > 65535 || host != "127.0.0.1" {
+		return errors.New("host query address must be 127.0.0.1:<valid-port>")
 	}
 	if c.PublicQueryAddress != "" {
 		if _, err := publicQueryAddress(c.PublicQueryAddress); err != nil {
