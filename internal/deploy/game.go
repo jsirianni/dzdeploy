@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -153,7 +154,7 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 		return err
 	}
 	args = []string{"+login", g.Config.SteamUser}
-	for _, m := range t.Mods {
+	for _, m := range t.workshopMods() {
 		args = append(args, "+workshop_download_item", "221100", m.ID, "validate")
 	}
 	args = append(args, "+quit")
@@ -167,7 +168,7 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 	if err = os.MkdirAll(keys, 0700); err != nil {
 		return err
 	}
-	for _, m := range t.Mods {
+	for _, m := range t.workshopMods() {
 		source, err := SafeJoin(g.Config.WorkshopDir, m.ID)
 		if err != nil {
 			return err
@@ -176,8 +177,13 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 		if err != nil {
 			return err
 		}
-		if err = syncModContext(ctx, source, dest); err != nil {
+		serverOnly := !slices.Contains(t.Mods, m)
+		if err = installWorkshopMod(ctx, source, dest, serverOnly); err != nil {
 			return fmt.Errorf("sync %s: %w", m.Folder, err)
+		}
+		// Server-only keys must not extend the trust set for joining clients.
+		if serverOnly {
+			continue
 		}
 		for _, dir := range []string{dest, filepath.Join(dest, "keys")} {
 			entries, err := os.ReadDir(dir)
@@ -213,6 +219,55 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 		return err
 	}
 	return setupRCon(g.Config)
+}
+
+func installWorkshopMod(ctx context.Context, source, dest string, serverOnly bool) error {
+	if serverOnly {
+		if err := checkServerAddon(source); err != nil {
+			return err
+		}
+	}
+	return syncModContext(ctx, source, dest)
+}
+
+// A Workshop download can succeed without supplying any mountable addon.
+func checkServerAddon(root string) error {
+	if err := noLink(root); err != nil {
+		return err
+	}
+	entries, err := os.ReadDir(root)
+	if err != nil {
+		return err
+	}
+	for _, entry := range entries {
+		if !strings.EqualFold(entry.Name(), "addons") {
+			continue
+		}
+		dir, err := SafeJoin(root, entry.Name())
+		if err != nil {
+			return err
+		}
+		files, err := os.ReadDir(dir)
+		if err != nil {
+			return err
+		}
+		for _, file := range files {
+			if !strings.EqualFold(filepath.Ext(file.Name()), ".pbo") {
+				continue
+			}
+			if _, err = SafeJoin(dir, file.Name()); err != nil {
+				return err
+			}
+			info, err := file.Info()
+			if err != nil {
+				return err
+			}
+			if info.Mode().IsRegular() && info.Size() > 0 {
+				return nil
+			}
+		}
+	}
+	return errors.New("server-only mod needs a nonempty addons/*.pbo")
 }
 
 // syncMod mirrors only a validated @mod destination, never mission or profiles data.
@@ -314,6 +369,22 @@ func syncModContext(ctx context.Context, source, dest string) error {
 	}
 	return nil
 }
+func (g *NativeGame) launchArgs(t Target) []string {
+	var mods []string
+	for _, m := range t.Mods {
+		mods = append(mods, m.Folder)
+	}
+	args := []string{"-config=" + filepath.Join(g.Config.InstallDir, "serverDZ.cfg"), fmt.Sprintf("-port=%d", t.GamePort), "-profiles=" + filepath.Join(g.Config.InstallDir, "profiles"), "-dologs", "-adminlog", "-netlog", "-freezecheck", "-BEpath=" + filepath.Join(g.Config.InstallDir, "battleye"), "-mod=" + strings.Join(mods, ";")}
+	if len(t.ServerMods) > 0 {
+		mods = nil
+		for _, m := range t.ServerMods {
+			mods = append(mods, m.Folder)
+		}
+		args = append(args, "-serverMod="+strings.Join(mods, ";"))
+	}
+	return args
+}
+
 func (g *NativeGame) Launch(t Target) (int, string, error) {
 	g.nextDZSA = time.Time{}
 	g.lastDZSAError = nil
@@ -332,11 +403,16 @@ func (g *NativeGame) Launch(t Target) (int, string, error) {
 	if _, err = os.Stat(filepath.Join(mission, "db", "types.xml")); err != nil {
 		return 0, "", fmt.Errorf("complete stock mission must be installed before launch: %w", err)
 	}
-	var mods []string
-	for _, m := range t.Mods {
-		mods = append(mods, m.Folder)
+	for _, mod := range t.ServerMods {
+		dir, err := SafeJoin(g.Config.InstallDir, mod.Folder)
+		if err != nil {
+			return 0, "", err
+		}
+		if err = checkServerAddon(dir); err != nil {
+			return 0, "", fmt.Errorf("launch %s: %w", mod.Folder, err)
+		}
 	}
-	args := []string{"-config=" + filepath.Join(g.Config.InstallDir, "serverDZ.cfg"), fmt.Sprintf("-port=%d", t.GamePort), "-profiles=" + filepath.Join(g.Config.InstallDir, "profiles"), "-dologs", "-adminlog", "-netlog", "-freezecheck", "-BEpath=" + filepath.Join(g.Config.InstallDir, "battleye"), "-mod=" + strings.Join(mods, ";")}
+	args := g.launchArgs(t)
 	g.captureMu.Lock()
 	g.captureErr = nil
 	g.captureMu.Unlock()

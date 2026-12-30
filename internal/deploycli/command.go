@@ -396,6 +396,11 @@ func run(args []string) error {
 		}
 		return err
 	}
+	if bundle != nil && len(bundle.Manifest.Launcher.ServerMods) > 0 {
+		if err = remote.RequireFeature(alias, deploy.ServerModsCapability); err != nil {
+			return fmt.Errorf("server-only mods require an upgraded dzdeploy agent: %w", err)
+		}
+	}
 	if *hard && !(*dry && action == "deploy") {
 		if *dry {
 			preview, e := remote.PreviewMaintenance(ctx, alias)

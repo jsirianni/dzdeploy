@@ -45,6 +45,10 @@ func backupRoots(t Target, managed *Manifest) []string {
 
 func backupRules(t Target) snapshot.Rules {
 	return snapshot.Rules{Check: SafeJoin, Allow: func(rel string) bool {
+		// Exclude the entire private profile, including rotated configs, from backup and restore.
+		if strings.HasPrefix(strings.ToLower(rel)+"/", "profiles/dsgadmin/") {
+			return false
+		}
 		if SafeRelative(rel) != nil {
 			return false
 		}
@@ -101,7 +105,7 @@ func (s *Store) createSnapshot(ctx context.Context, id string, safety bool, prov
 		return receipt, err
 	}
 	manifest := snapshot.Manifest{ID: id, Target: s.Config.Target, Created: time.Now().UTC(), Revision: s.State.Installed.Commit}
-	for _, mod := range target.Mods {
+	for _, mod := range target.workshopMods() {
 		manifest.Mods = append(manifest.Mods, mod.ID)
 	}
 	for _, file := range s.State.Installed.Files {
