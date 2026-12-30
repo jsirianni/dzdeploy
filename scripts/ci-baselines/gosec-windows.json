@@ -882,15 +882,6 @@
     "confidence": "MEDIUM"
   },
   {
-    "file": "internal/deploy/hardstop_windows.go",
-    "context": "func (g *NativeGame) stopProcess(ctx context.Context, state State, hard bool) error {",
-    "rule": "G115",
-    "source": "h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.PROCESS_TERMINATE|windows.SYNCHRONIZE, false, uint32(state.PID))",
-    "message": "integer overflow conversion int -> uint32",
-    "severity": "HIGH",
-    "confidence": "MEDIUM"
-  },
-  {
     "file": "internal/deploy/testdata/operator-host/main.go",
     "context": "func (g *fixtureGame) Launch(t deploy.Target) (int, string, error) {",
     "rule": "G115",

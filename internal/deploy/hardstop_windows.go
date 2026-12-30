@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"strings"
 	"unsafe"
@@ -87,11 +88,15 @@ func (g *NativeGame) stopProcess(ctx context.Context, state State, hard bool) er
 		}
 		return g.waitCapture(ctx)
 	}
+	if state.PID < 0 || state.PID > math.MaxUint32 {
+		return errors.New("invalid managed process ID")
+	}
+	pid := uint32(state.PID)
 	access := uint32(windows.PROCESS_QUERY_LIMITED_INFORMATION | windows.SYNCHRONIZE)
 	if hard {
 		access |= windows.PROCESS_TERMINATE
 	}
-	h, err := windows.OpenProcess(access, false, uint32(state.PID))
+	h, err := windows.OpenProcess(access, false, pid)
 	if errors.Is(err, windows.ERROR_INVALID_PARAMETER) {
 		if err := checkOtherGames(exe, 0); err != nil {
 			return err
@@ -125,7 +130,7 @@ func (g *NativeGame) stopProcess(ctx context.Context, state State, hard bool) er
 	if hard {
 		err = windows.TerminateProcess(h, 1)
 	} else {
-		err = requestClose(uint32(state.PID))
+		err = requestClose(pid)
 	}
 	if err != nil {
 		return err
