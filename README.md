@@ -73,3 +73,9 @@ go build -o .tools/bin/ ./cmd/dzdeploy
 ```
 
 The root Makefile also provides `build`, `check`, `test`, and `tidy` targets. Keep populated configuration, private keys, credentials, and compiled binaries out of Git.
+
+## Server-only Workshop mods
+
+Add an optional `serverMods` array alongside a target's `mods` in `internal/deploy/targets.json`. Both use objects with `id` and `folder`. Upgrade the client and enrolled Windows agent before deploying. The client checks for `serverMods.v1` on enrolled agents. Older clients may ignore the new field.
+
+SteamCMD installs both lists. Only `mods` supplies client keys, the `-mod` list and expected DZSA IDs. The agent appends one `-serverMod` argument for the server-only list. Keep credentials outside Git. Back up the private `profiles/DSGAdmin` directory separately on the host. Snapshot creation and restoration exclude it, and verification rejects older archives containing it.

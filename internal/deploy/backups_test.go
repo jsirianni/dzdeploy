@@ -42,6 +42,8 @@ func backupRequest(a *Agent, action, id string, stop bool) Request {
 
 func TestBackupStopRequiredThenRestoresCurrentManagedConfig(t *testing.T) {
 	a, g, b := backupFixture(t)
+	const private = "profiles/DsgAdmin/config.json"
+	writeTest(t, a.Store.Config.InstallDir, private, "before")
 	beforeUpdates := strings.Count(strings.Join(g.events, ","), "update")
 	refused := a.Process(context.Background(), backupRequest(a, "backup-create", "", false))
 	if refused.Status != "failed" || g.hardStops != 0 || !g.alive {
@@ -55,6 +57,9 @@ func TestBackupStopRequiredThenRestoresCurrentManagedConfig(t *testing.T) {
 		t.Fatal("backup ran Steam updates")
 	}
 	for _, file := range created.Backup.Manifest.Entries {
+		if strings.Contains(strings.ToLower(file.Path), "dsgadmin") {
+			t.Fatal("private profile entered backup")
+		}
 		if strings.HasSuffix(file.Path, ".log") {
 			t.Fatal("logs entered backup")
 		}
@@ -81,7 +86,11 @@ func TestBackupStopRequiredThenRestoresCurrentManagedConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	a.Store.State.Installed = &b.Manifest
+	writeTest(t, a.Store.Config.InstallDir, private, "after")
 	restored := a.Process(context.Background(), backupRequest(a, "backup-restore", created.Backup.ID, true))
+	if readTest(t, a.Store.Config.InstallDir, private) != "after" {
+		t.Fatal("private profile changed")
+	}
 	if restored.Status != "succeeded" || !g.alive {
 		t.Fatal(restored)
 	}

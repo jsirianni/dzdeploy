@@ -437,7 +437,7 @@ func RunAgent(ctx context.Context, c HostConfig, game Game) (resultErr error) {
 		ticker := time.NewTicker(2 * time.Second)
 		defer ticker.Stop()
 		for {
-			_ = WriteJSON(filepath.Join(c.StateDir, "heartbeat.json"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{"history.v1", HardStopCapability, BackupCapability}})
+			_ = WriteJSON(filepath.Join(c.StateDir, "heartbeat.json"), Heartbeat{Version: Protocol, Updated: time.Now().UTC(), Capabilities: []string{"history.v1", HardStopCapability, BackupCapability, ServerModsCapability}})
 			select {
 			case <-heartbeatCtx.Done():
 				return

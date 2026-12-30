@@ -32,7 +32,15 @@ type Mod struct {
 	ID     string `json:"id"`
 	Folder string `json:"folder"`
 }
+
+const ServerModsCapability = "serverMods.v1"
+
+func (t Target) workshopMods() []Mod {
+	return append(t.Mods[:len(t.Mods):len(t.Mods)], t.ServerMods...)
+}
+
 type Target struct {
+	ServerMods     []Mod  `json:"serverMods,omitempty"`
 	Folder         string `json:"folder"`
 	Mission        string `json:"mission"`
 	GamePort       int    `json:"gamePort"`
@@ -91,10 +99,11 @@ func (t Target) Validate() error {
 		return errors.New("invalid port")
 	}
 	seen := map[string]bool{}
-	for _, m := range t.Mods {
-		if !regexp.MustCompile(`^[0-9]+$`).MatchString(m.ID) || !regexp.MustCompile(`^@[A-Za-z0-9_-]+$`).MatchString(m.Folder) || seen[strings.ToLower(m.Folder)] {
+	for _, m := range t.workshopMods() {
+		if !regexp.MustCompile(`^[0-9]+$`).MatchString(m.ID) || !regexp.MustCompile(`^@[A-Za-z0-9_-]+$`).MatchString(m.Folder) || seen[m.ID] || seen[strings.ToLower(m.Folder)] {
 			return errors.New("invalid or duplicate mod")
 		}
+		seen[m.ID] = true
 		seen[strings.ToLower(m.Folder)] = true
 	}
 	if len(t.Mods) == 0 {

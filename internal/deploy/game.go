@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -153,7 +154,7 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 		return err
 	}
 	args = []string{"+login", g.Config.SteamUser}
-	for _, m := range t.Mods {
+	for _, m := range t.workshopMods() {
 		args = append(args, "+workshop_download_item", "221100", m.ID, "validate")
 	}
 	args = append(args, "+quit")
@@ -167,7 +168,7 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 	if err = os.MkdirAll(keys, 0700); err != nil {
 		return err
 	}
-	for _, m := range t.Mods {
+	for _, m := range t.workshopMods() {
 		source, err := SafeJoin(g.Config.WorkshopDir, m.ID)
 		if err != nil {
 			return err
@@ -178,6 +179,10 @@ func (g *NativeGame) Update(ctx context.Context, t Target) error {
 		}
 		if err = syncModContext(ctx, source, dest); err != nil {
 			return fmt.Errorf("sync %s: %w", m.Folder, err)
+		}
+		// Server-only keys must not extend the trust set for joining clients.
+		if !slices.Contains(t.Mods, m) {
+			continue
 		}
 		for _, dir := range []string{dest, filepath.Join(dest, "keys")} {
 			entries, err := os.ReadDir(dir)
@@ -314,6 +319,22 @@ func syncModContext(ctx context.Context, source, dest string) error {
 	}
 	return nil
 }
+func (g *NativeGame) launchArgs(t Target) []string {
+	var mods []string
+	for _, m := range t.Mods {
+		mods = append(mods, m.Folder)
+	}
+	args := []string{"-config=" + filepath.Join(g.Config.InstallDir, "serverDZ.cfg"), fmt.Sprintf("-port=%d", t.GamePort), "-profiles=" + filepath.Join(g.Config.InstallDir, "profiles"), "-dologs", "-adminlog", "-netlog", "-freezecheck", "-BEpath=" + filepath.Join(g.Config.InstallDir, "battleye"), "-mod=" + strings.Join(mods, ";")}
+	if len(t.ServerMods) > 0 {
+		mods = nil
+		for _, m := range t.ServerMods {
+			mods = append(mods, m.Folder)
+		}
+		args = append(args, "-serverMod="+strings.Join(mods, ";"))
+	}
+	return args
+}
+
 func (g *NativeGame) Launch(t Target) (int, string, error) {
 	g.nextDZSA = time.Time{}
 	g.lastDZSAError = nil
@@ -332,11 +353,7 @@ func (g *NativeGame) Launch(t Target) (int, string, error) {
 	if _, err = os.Stat(filepath.Join(mission, "db", "types.xml")); err != nil {
 		return 0, "", fmt.Errorf("complete stock mission must be installed before launch: %w", err)
 	}
-	var mods []string
-	for _, m := range t.Mods {
-		mods = append(mods, m.Folder)
-	}
-	args := []string{"-config=" + filepath.Join(g.Config.InstallDir, "serverDZ.cfg"), fmt.Sprintf("-port=%d", t.GamePort), "-profiles=" + filepath.Join(g.Config.InstallDir, "profiles"), "-dologs", "-adminlog", "-netlog", "-freezecheck", "-BEpath=" + filepath.Join(g.Config.InstallDir, "battleye"), "-mod=" + strings.Join(mods, ";")}
+	args := g.launchArgs(t)
 	g.captureMu.Lock()
 	g.captureErr = nil
 	g.captureMu.Unlock()
